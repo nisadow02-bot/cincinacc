@@ -754,6 +754,24 @@
           <textarea id="stockLinesTextarea" rows="8" placeholder="ชื่อ&#10;เมล&#10;รหัส&#10;สองชั้น&#10;ลิ้ง&#10;---&#10;ชื่อ&#10;เมล&#10;รหัส&#10;สองชั้น&#10;ลิ้ง" class="w-full p-3.5 rounded-2xl bg-[#FDF9F2] border border-[#001166]/35 font-mono text-xs"></textarea>
           <button onclick="adminSubmitStock()" class="btn-primary px-5 py-2.5 rounded-xl font-bold">บันทึกสต็อกเข้าคลัง</button>
         </div>
+
+        <!-- รายการสต็อกในคลัง (แก้ไข / ลบได้) -->
+        <div class="pastel-box rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-bold text-sm text-[#001166]">จัดการและแก้ไขรายการสต็อกในคลัง (<span id="adminStockTotalCount">0</span> ชิ้น)</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="stockFilterProduct" onchange="renderAdminStockList()" class="px-3 py-1.5 rounded-xl bg-[#FDF9F2] border border-[#001166]/35 text-xs">
+                <option value="ALL">ทุกสินค้า</option>
+              </select>
+              <select id="stockFilterStatus" onchange="renderAdminStockList()" class="px-3 py-1.5 rounded-xl bg-[#FDF9F2] border border-[#001166]/35 text-xs">
+                <option value="AVAILABLE">พร้อมขาย (AVAILABLE)</option>
+                <option value="SOLD">ขายแล้ว (SOLD)</option>
+                <option value="ALL">ทั้งหมด</option>
+              </select>
+            </div>
+          </div>
+          <div id="adminStockList" class="space-y-2.5 max-h-[420px] overflow-y-auto"></div>
+        </div>
       </div>
 
       <!-- TAB: TOPUPS -->
@@ -868,7 +886,7 @@
           </div>
           <div>
             <label class="font-semibold">รหัสผ่านเข้าหน้า Admin</label>
-            <input type="text" id="setAdminPass" placeholder="Mo180851" class="w-full mt-1 px-3.5 py-2 rounded-xl bg-[#FDF9F2] border border-[#001166]/35" />
+            <input type="text" id="setAdminPass" placeholder="150760" class="w-full mt-1 px-3.5 py-2 rounded-xl bg-[#FDF9F2] border border-[#001166]/35" />
           </div>
         </div>
       </div>
@@ -881,7 +899,7 @@
     // =========================================================================
     // ตั้งค่าหลัก & ตัวแปร State ของระบบ
     // =========================================================================
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyVqmLNI3WjsI9vKipTyu8ICgF_o-KNRPcsfWbn3naXh_1qD_MRjFR5BoVRdpSK_ubn/exec';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxdt6V4biS-SzcekVBxhSfxXqCFW_s1i4CLSW9LBOLRIo2W7vwFzFrs8M92_MosaXX78g/exec';
 
     const state = {
       user: null,
@@ -911,13 +929,13 @@
         lineOfficialId: '@341nxuln',
         lineUrl: 'https://line.me/R/ti/p/@341nxuln',
         topupMode: 'AUTO',
-        adminPassword: 'Mo180851'
+        adminPassword: '150760'
       },
       categories: [
-        { id: 'CAT-01', name: 'Facebook', icon: '' },
-        { id: 'CAT-02', name: 'Instagram', icon: '' },
-        { id: 'CAT-03', name: 'ทวิต (X)', icon: '' },
-        { id: 'CAT-04', name: 'Tiktok', icon: '' }
+        { id: 'CAT-01', name: 'Facebook' },
+        { id: 'CAT-02', name: 'Instagram' },
+        { id: 'CAT-03', name: 'ทวิต (X)' },
+        { id: 'CAT-04', name: 'Tiktok' }
       ],
       products: [
         {
@@ -927,7 +945,7 @@
           description: 'บัญชีพร้อมใช้งาน จัดส่งอัตโนมัติทันทีหลังชำระเงิน',
           price: 6,
           imageUrl: 'https://i.ibb.co/LXjnQMZB/IMG-4774.jpg',
-          stock: 10
+          stock: 2
         },
         {
           id: 'PROD-02',
@@ -936,94 +954,21 @@
           description: 'บัญชีพร้อมใช้งาน จัดส่งอัตโนมัติทันทีหลังชำระเงิน',
           price: 15,
           imageUrl: 'https://i.ibb.co/LXjnQMZB/IMG-4774.jpg',
-          stock: 8
+          stock: 1
         }
       ]
     };
 
-    let currentActiveAdminTab = 'sales';
     let currentAuthMode = 'login';
-    let audioCtx = null;
+    let currentActiveAdminTab = 'sales';
 
     // =========================================================================
-    // ระบบเสียงกดน่ารักๆ (Cute Pop Sound)
-    // =========================================================================
-    function playCuteClickSound() {
-      if (!state.sfxEnabled) return;
-      try {
-        if (!audioCtx) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) audioCtx = new Ctx();
-        }
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        const now = audioCtx.currentTime;
-        osc.frequency.setValueAtTime(620, now);
-        osc.frequency.exponentialRampToValueAtTime(980, now + 0.06);
-
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.075);
-      } catch (e) {}
-    }
-
-    function toggleClickSound() {
-      state.sfxEnabled = !state.sfxEnabled;
-      updateSfxIconUI();
-      if (state.sfxEnabled) playCuteClickSound();
-    }
-
-    function updateSfxIconUI() {
-      const icon = document.getElementById('sfxIcon');
-      if (icon) {
-        icon.setAttribute('data-lucide', state.sfxEnabled ? 'volume-2' : 'volume-x');
-        if (window.lucide) lucide.createIcons();
-      }
-    }
-
-    // =========================================================================
-    // ป๊อปอัปแจ้งเตือนเข้าสู่ระบบน่ารักๆ เข้ากับสีเว็บ
-    // =========================================================================
-    function showCuteThemePopup(isSuccess, titleText, subText = '') {
-      Swal.fire({
-        width: 310,
-        padding: '1.25rem',
-        background: '#FFFEEC',
-        color: '#A88AED',
-        showConfirmButton: false,
-        timer: isSuccess ? 1400 : 1800,
-        html: `
-          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;font-family:'Prompt','Mali',sans-serif;">
-            <div style="width:52px;height:52px;border-radius:999px;background:${isSuccess ? '#A88AED' : '#FFE4E6'};color:${isSuccess ? '#FFFEEC' : '#E11D48'};display:flex;align-items:center;justify-content:center;border:2px solid ${isSuccess ? '#A88AED' : '#FDA4AF'};box-shadow:0 4px 12px rgba(168,138,237,0.22);">
-              ${isSuccess
-                ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-                : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
-              }
-            </div>
-            <div style="font-weight:700;font-size:16px;color:${isSuccess ? '#A88AED' : '#E11D48'};">${titleText}</div>
-            ${subText ? `<div style="font-size:12px;color:#8E6CE0;line-height:1.4;">${subText}</div>` : ''}
-          </div>
-        `
-      });
-    }
-
-    // =========================================================================
-    // ฟังก์ชันเปิด/ปิด Modal และระบบสมาชิก
+    // ฟังก์ชันเปิด/ปิด Modal และแจ้งเตือน
     // =========================================================================
     function openModal(id) {
       const el = document.getElementById(id);
-      if (el) {
-        el.classList.remove('hidden');
-        if (window.lucide) lucide.createIcons();
-      }
+      if (el) el.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
     }
 
     function closeModal(id) {
@@ -1031,37 +976,160 @@
       if (el) el.classList.add('hidden');
     }
 
+    function showCuteThemePopup(isSuccess, title, text = '') {
+      Swal.fire({
+        background: '#FFFEEC',
+        color: '#A88AED',
+        icon: isSuccess ? 'success' : 'error',
+        iconColor: isSuccess ? '#A88AED' : '#E11D48',
+        title: title,
+        text: text,
+        showConfirmButton: !isSuccess,
+        confirmButtonText: 'ตกลง',
+        confirmButtonColor: '#A88AED',
+        timer: isSuccess ? 1400 : undefined,
+        customClass: {
+          popup: 'rounded-[28px] border-2 border-[#A88AED] shadow-lg'
+        }
+      });
+    }
+
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function copyTextValue(text, msg = 'คัดลอกเรียบร้อยแล้ว') {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, showConfirmButton: false, timer: 1200 });
+    }
+
+    function copyStoreLink() {
+      copyTextValue(window.location.href, 'คัดลอกลิงก์ร้านเรียบร้อยแล้ว');
+    }
+
+    // =========================================================================
+    // เสียงคลิก & เพลงพื้นหลัง
+    // =========================================================================
+    function playCuteClickSound() {
+      if (!state.sfxEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(980, ctx.currentTime + 0.06);
+        gain.gain.setValueAtTime(0.04, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.07);
+      } catch (e) {}
+    }
+
+    function toggleClickSound() {
+      state.sfxEnabled = !state.sfxEnabled;
+      const icon = document.getElementById('sfxIcon');
+      if (icon) {
+        icon.setAttribute('data-lucide', state.sfxEnabled ? 'volume-2' : 'volume-x');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function toggleBgm() {
+      const audio = document.getElementById('bgmAudioPlayer');
+      const label = document.getElementById('bgmLabel');
+      if (!audio) return;
+      const url = (state.settings.bgmUrl || '').trim();
+      if (!url) {
+        showCuteThemePopup(false, 'ยังไม่ได้ตั้งค่าเพลงคลอ', 'แอดมินสามารถใส่ลิงก์ .mp3 ได้ที่หน้าตั้งค่าร้านทั้งหมด');
+        return;
+      }
+      if (audio.src !== url) audio.src = url;
+      if (state.isBgmPlaying) {
+        audio.pause();
+        state.isBgmPlaying = false;
+        if (label) label.innerText = 'เพลงคลอ';
+      } else {
+        audio.play().then(() => {
+          state.isBgmPlaying = true;
+          if (label) label.innerText = 'กำลังเล่น';
+        }).catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // เชื่อมต่อ API Google Apps Script
+    // =========================================================================
+    async function apiRequest(method, action, data = {}) {
+      if (!DEFAULT_API_URL || DEFAULT_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+        return { success: false, offline: true, message: 'ยังไม่ได้เชื่อมต่อลิงก์ Google Apps Script' };
+      }
+      try {
+        if (method === 'GET') {
+          const params = new URLSearchParams(Object.assign({ action }, data));
+          const res = await fetch(`${DEFAULT_API_URL}?${params.toString()}`);
+          return await res.json();
+        } else {
+          const res = await fetch(DEFAULT_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(Object.assign({ action }, data))
+          });
+          return await res.json();
+        }
+      } catch (err) {
+        return { success: false, message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + err.message };
+      }
+    }
+
+    // =========================================================================
+    // ระบบสมาชิก: เข้าสู่ระบบ / สมัครสมาชิก / ออกจากระบบ
+    // =========================================================================
     function openAuthModal(mode = 'login') {
-      const logoEl = document.getElementById('authModalLogo');
-      if (logoEl) logoEl.src = state.settings.logoUrl || 'https://i.ibb.co/LXjnQMZB/IMG-4774.jpg';
       switchAuthMode(mode);
       openModal('authModal');
     }
 
     function switchAuthMode(mode) {
       currentAuthMode = mode === 'register' ? 'register' : 'login';
+      const isReg = currentAuthMode === 'register';
+
       const titleEl = document.getElementById('authModalTitle');
       const emailGroup = document.getElementById('authEmailGroup');
-      const loginBtn = document.getElementById('tabLoginBtn');
-      const regBtn = document.getElementById('tabRegisterBtn');
+      const tabLogin = document.getElementById('tabLoginBtn');
+      const tabReg = document.getElementById('tabRegisterBtn');
 
-      if (currentAuthMode === 'register') {
-        if (titleEl) titleEl.innerText = 'สมัครสมาชิกใหม่';
-        if (emailGroup) emailGroup.classList.remove('hidden');
-        if (regBtn) { regBtn.classList.add('btn-primary'); regBtn.classList.remove('text-[#001166]'); }
-        if (loginBtn) { loginBtn.classList.remove('btn-primary'); loginBtn.classList.add('text-[#001166]'); }
-      } else {
-        if (titleEl) titleEl.innerText = 'เข้าสู่ระบบ';
-        if (emailGroup) emailGroup.classList.add('hidden');
-        if (loginBtn) { loginBtn.classList.add('btn-primary'); loginBtn.classList.remove('text-[#001166]'); }
-        if (regBtn) { regBtn.classList.remove('btn-primary'); regBtn.classList.add('text-[#001166]'); }
+      if (titleEl) titleEl.innerText = isReg ? 'สมัครสมาชิกใหม่' : 'เข้าสู่ระบบ';
+      if (emailGroup) emailGroup.classList.toggle('hidden', !isReg);
+
+      if (tabLogin) {
+        tabLogin.classList.toggle('btn-primary', !isReg);
+        tabLogin.classList.toggle('text-[#001166]', isReg);
+      }
+      if (tabReg) {
+        tabReg.classList.toggle('btn-primary', isReg);
+        tabReg.classList.toggle('text-[#001166]', !isReg);
       }
     }
 
     async function submitAuth() {
-      const username = (document.getElementById('authUsername').value || '').trim().toLowerCase();
-      const password = (document.getElementById('authPassword').value || '').trim();
-      const email = (document.getElementById('authEmail').value || '').trim();
+      const username = (document.getElementById('authUsername')?.value || '').trim().toLowerCase();
+      const password = (document.getElementById('authPassword')?.value || '').trim();
+      const email = (document.getElementById('authEmail')?.value || '').trim();
 
       if (!username || !password) {
         showCuteThemePopup(false, 'กรอกข้อมูลไม่ครบ', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
@@ -1070,53 +1138,56 @@
 
       if (currentAuthMode === 'register') {
         if (username.length < 3 || !/^[a-z0-9_]+$/.test(username)) {
-          showCuteThemePopup(false, 'ชื่อผู้ใช้ไม่ถูกต้อง', 'ใช้ภาษาอังกฤษพิมพ์เล็ก ตัวเลข หรือ _ อย่างน้อย 3 ตัว');
+          showCuteThemePopup(false, 'ชื่อผู้ใช้ไม่ถูกต้อง', 'ใช้ภาษาอังกฤษพิมพ์เล็ก ตัวเลข หรือ _ อย่างน้อย 3 ตัวอักษร');
           return;
         }
         if (password.length < 4) {
-          showCuteThemePopup(false, 'รหัสผ่านสั้นเกินไป', 'ตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร');
+          showCuteThemePopup(false, 'รหัสผ่านสั้นเกินไป', 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร');
           return;
         }
       }
 
       if (DEFAULT_API_URL && DEFAULT_API_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
         const res = await apiRequest('POST', currentAuthMode, { username, password, email });
-        if (res && res.success) {
-          state.user = res.user;
-          if (res.orders) state.localOrders = res.orders;
-          localStorage.setItem('momxy_user', JSON.stringify(state.user));
-          updateUserHeaderUI();
-          closeModal('authModal');
-          showCuteThemePopup(true, currentAuthMode === 'register' ? 'สมัครสมาชิกแล้ว' : 'เข้าสู่ระบบแล้ว', `ยินดีต้อนรับคุณ ${state.user.username}`);
-        } else {
-          showCuteThemePopup(false, 'ใส่ข้อมูลผิด', (res && res.message) || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+        if (!res || !res.success) {
+          showCuteThemePopup(false, 'ใส่ข้อมูลผิด', (res && res.message) || 'ไม่สามารถทำรายการได้');
+          return;
         }
+        state.user = res.user;
+        localStorage.setItem('momxy_user', JSON.stringify(state.user));
+        updateUserHeaderUI();
+        closeModal('authModal');
+        showCuteThemePopup(true, currentAuthMode === 'register' ? 'สมัครสมาชิกสำเร็จ!' : 'เข้าสู่ระบบแล้ว');
         return;
       }
 
+      // โหมดทดสอบในเครื่อง (LocalStorage) กรณียังไม่ใส่ลิงก์ Apps Script
       const localUsers = JSON.parse(localStorage.getItem('momxy_local_users') || '[]');
       if (currentAuthMode === 'register') {
         if (localUsers.some(u => u.username === username)) {
-          showCuteThemePopup(false, 'ชื่อผู้ใช้ซ้ำ', 'กรุณาใช้ชื่อผู้ใช้อื่น');
+          showCuteThemePopup(false, 'ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'กรุณาตั้งชื่อผู้ใช้อื่น');
           return;
         }
         const newUser = { id: 'USR-' + Date.now(), username, password, email, balance: 0, role: 'MEMBER' };
         localUsers.push(newUser);
         localStorage.setItem('momxy_local_users', JSON.stringify(localUsers));
-        state.user = { id: newUser.id, username: newUser.username, email: newUser.email, balance: 0 };
+        state.user = { id: newUser.id, username: newUser.username, email: newUser.email, balance: 0, role: 'MEMBER' };
+        localStorage.setItem('momxy_user', JSON.stringify(state.user));
+        updateUserHeaderUI();
+        closeModal('authModal');
+        showCuteThemePopup(true, 'สมัครสมาชิกสำเร็จ!');
       } else {
         const found = localUsers.find(u => u.username === username && u.password === password);
         if (!found) {
-          showCuteThemePopup(false, 'ใส่ข้อมูลผิด', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+          showCuteThemePopup(false, 'ใส่ข้อมูลผิด', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (หากยังไม่มีบัญชี กรุณากดสมัครสมาชิก)');
           return;
         }
-        state.user = { id: found.id, username: found.username, email: found.email, balance: Number(found.balance || 0) };
+        state.user = { id: found.id, username: found.username, email: found.email, balance: Number(found.balance || 0), role: found.role || 'MEMBER' };
+        localStorage.setItem('momxy_user', JSON.stringify(state.user));
+        updateUserHeaderUI();
+        closeModal('authModal');
+        showCuteThemePopup(true, 'เข้าสู่ระบบแล้ว');
       }
-
-      localStorage.setItem('momxy_user', JSON.stringify(state.user));
-      updateUserHeaderUI();
-      closeModal('authModal');
-      showCuteThemePopup(true, currentAuthMode === 'register' ? 'สมัครสมาชิกแล้ว' : 'เข้าสู่ระบบแล้ว', `ยินดีต้อนรับคุณ ${state.user.username}`);
     }
 
     function updateUserHeaderUI() {
@@ -1139,259 +1210,181 @@
       state.user = null;
       localStorage.removeItem('momxy_user');
       updateUserHeaderUI();
-      showCuteThemePopup(true, 'ออกจากระบบแล้ว');
+      showCuteThemePopup(true, 'ออกจากระบบเรียบร้อยแล้ว');
     }
 
-    async function apiRequest(method, action, bodyData = {}) {
-      if (!DEFAULT_API_URL || DEFAULT_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
-        return { success: false, message: 'ยังไม่ได้เชื่อมต่อ Web App URL' };
-      }
-      try {
-        if (method === 'GET') {
-          const url = new URL(DEFAULT_API_URL);
-          url.searchParams.set('action', action);
-          Object.keys(bodyData).forEach(k => url.searchParams.set(k, bodyData[k]));
-          const resp = await fetch(url.toString());
-          return await resp.json();
-        } else {
-          const resp = await fetch(DEFAULT_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(Object.assign({ action }, bodyData))
-          });
-          return await resp.json();
-        }
-      } catch (err) {
-        return { success: false, message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + err.message };
-      }
-    }
-
-    function scrollToSection(id) {
-      const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }
-
-    function openClaimRulesModal() {
-      const s = state.settings;
-      const titleEl = document.getElementById('claimRulesTitleText');
-      if (titleEl) titleEl.innerText = 'กฎของร้าน ' + (s.shopName || 'CinCinAcc');
-
-      const imgBox = document.getElementById('claimRulesImgBox');
-      const imgEl = document.getElementById('claimRulesImg');
-      if (s.claimRulesImage) {
-        if (imgEl) imgEl.src = s.claimRulesImage;
-        if (imgBox) imgBox.classList.remove('hidden');
-      } else {
-        if (imgBox) imgBox.classList.add('hidden');
-      }
-
-      const bodyEl = document.getElementById('claimRulesBodyText');
-      if (bodyEl) {
-        if (s.claimPage1Body && s.claimPage1Body.trim()) {
-          bodyEl.innerText = s.claimPage1Body;
-          bodyEl.classList.remove('hidden');
-        } else {
-          bodyEl.classList.add('hidden');
-        }
-      }
-      openModal('claimRulesModal');
-    }
-
+    // =========================================================================
+    // เติมเงิน & กฎของร้าน
+    // =========================================================================
     function openTopupModal() {
       if (!state.user) {
         openAuthModal('login');
         return;
       }
       state.scannedQrPayload = '';
-      const fileInp = document.getElementById('slipFileInput');
-      if (fileInp) fileInp.value = '';
-      const refInp = document.getElementById('manualSlipRefInput');
-      if (refInp) refInp.value = '';
       const statusEl = document.getElementById('qrScanStatus');
+      const refEl = document.getElementById('manualSlipRefInput');
+      const fileEl = document.getElementById('slipFileInput');
       if (statusEl) statusEl.innerText = '';
+      if (refEl) refEl.value = '';
+      if (fileEl) fileEl.value = '';
       updateTopupDisplay();
       openModal('topupModal');
     }
 
-    function extractSlipRefFromQr(qrString) {
-      try {
-        const botMatch = qrString.match(/00\d{2}[A-Za-z0-9.]+0103(\d{3})02(\d{2})([A-Za-z0-9]+)/);
-        if (botMatch) {
-          const refLen = parseInt(botMatch[2], 10);
-          return botMatch[3].substring(0, refLen);
-        }
-        const fallbackMatch = qrString.match(/[0-9A-Za-z]{16,25}/);
-        if (fallbackMatch) return fallbackMatch[0];
-      } catch (e) {}
-      return '';
+    function setTopupAmount(val) {
+      const inp = document.getElementById('topupAmountInput');
+      if (inp) {
+        inp.value = val;
+        updateTopupDisplay();
+      }
+    }
+
+    function updateTopupDisplay() {
+      const val = Number(document.getElementById('topupAmountInput')?.value || 0);
+      const disp = document.getElementById('displayTopupTotal');
+      if (disp) disp.innerText = (val > 0 ? val : 0).toFixed(2);
     }
 
     function handleSlipImageUpload(input) {
       const file = input.files && input.files[0];
       const statusEl = document.getElementById('qrScanStatus');
-      const refInput = document.getElementById('manualSlipRefInput');
       if (!file) return;
-      if (statusEl) statusEl.innerText = 'กำลังอ่าน QR Code และดึงเลขอ้างอิงจากสลิป...';
+      if (statusEl) statusEl.innerText = 'กำลังอ่าน QR Code จากสลิป...';
 
       const reader = new FileReader();
-      reader.onload = function (ev) {
+      reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
-          try {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0);
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            if (window.jsQR) {
-              const code = jsQR(imgData.data, imgData.width, imgData.height);
-              if (code && code.data) {
-                state.scannedQrPayload = code.data;
-                const autoRef = extractSlipRefFromQr(code.data);
-                if (refInput && autoRef) {
-                  refInput.value = autoRef;
-                }
-                if (statusEl) {
-                  statusEl.innerHTML = `<span class="text-emerald-700 font-semibold">อ่าน QR Code สลิปสำเร็จ! ${autoRef ? 'เลขอ้างอิง: ' + autoRef : ''}</span>`;
-                }
-                return;
-              }
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = window.jsQR ? jsQR(imgData.data, imgData.width, imgData.height) : null;
+          if (code && code.data) {
+            state.scannedQrPayload = code.data;
+            const match = code.data.match(/[0-9A-Za-z]{16,25}/);
+            if (match && document.getElementById('manualSlipRefInput')) {
+              document.getElementById('manualSlipRefInput').value = match[0];
             }
+            if (statusEl) statusEl.innerHTML = '<span class="text-emerald-700 font-semibold">ตรวจพบ QR สลิปเรียบร้อยแล้ว!</span>';
+          } else {
             state.scannedQrPayload = '';
-            if (statusEl) statusEl.innerHTML = '<span class="text-amber-700">ไม่พบ QR ในรูป กรุณากรอกรหัสอ้างอิงสลิปด้านล่าง</span>';
-          } catch (err) {
-            if (statusEl) statusEl.innerText = 'ไม่สามารถสแกนรูปได้ กรุณากรอกรหัสอ้างอิงสลิป';
+            if (statusEl) statusEl.innerHTML = '<span class="text-amber-700">ไม่พบ QR ในภาพ กรุณากรอกรหัสอ้างอิงสลิปด้านล่าง</span>';
           }
         };
-        img.src = ev.target.result;
+        img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
     async function submitTopupSlip() {
-      if (!state.user) return;
-      const amount = Math.round(Number(document.getElementById('topupAmountInput').value || 0) * 100) / 100;
-      const slipRef = (document.getElementById('manualSlipRefInput').value || '').trim();
+      if (!state.user) {
+        openAuthModal('login');
+        return;
+      }
+      const amount = Math.round(Number(document.getElementById('topupAmountInput')?.value || 0) * 100) / 100;
+      const slipRef = (document.getElementById('manualSlipRefInput')?.value || '').trim();
       if (amount < 0.01) {
-        showCuteThemePopup(false, 'ระบุจำนวนเงินไม่ถูกต้อง', 'ขั้นต่ำ 0.01 บาท');
+        showCuteThemePopup(false, 'จำนวนเงินไม่ถูกต้อง', 'กรุณาระบุยอดโอนขั้นต่ำ 0.01 บาท');
         return;
       }
       if (!state.scannedQrPayload && !slipRef) {
-        showCuteThemePopup(false, 'กรุณาแนบสลิป', 'แนบรูปสลิปที่มี QR หรือกรอกรหัสอ้างอิงสลิป');
+        showCuteThemePopup(false, 'กรุณาแนบสลิปหรือรหัสอ้างอิง', 'แนบรูปสลิปที่มี QR หรือพิมพ์รหัสอ้างอิงสลิป');
         return;
       }
 
-      if (!DEFAULT_API_URL || DEFAULT_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
-        const finalRef = (slipRef || extractSlipRefFromQr(state.scannedQrPayload) || ('REF' + Date.now())).toUpperCase();
-        const isAuto = String(state.settings.topupMode || 'AUTO').toUpperCase() === 'AUTO';
-        const logs = JSON.parse(localStorage.getItem('momxy_local_topups') || '[]');
-        if (logs.some(t => t.slipRef === finalRef && t.status !== 'REJECTED')) {
-          showCuteThemePopup(false, 'สลิปซ้ำ!', 'เลขอ้างอิงสลิปนี้ถูกใช้งานไปแล้ว');
-          return;
-        }
-        const entry = {
-          topupId: 'TOP-' + Date.now(),
+      if (DEFAULT_API_URL && DEFAULT_API_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+        const res = await apiRequest('POST', 'topupWithSlip', {
           username: state.user.username,
           amount,
-          slipRef: finalRef,
-          bankInfo: state.scannedQrPayload ? 'QR_VERIFIED' : 'MANUAL_REF',
-          status: isAuto ? 'SUCCESS' : 'PENDING',
-          createdAt: new Date().toLocaleString('th-TH')
-        };
-        logs.unshift(entry);
-        localStorage.setItem('momxy_local_topups', JSON.stringify(logs));
-
-        if (isAuto) {
-          state.user.balance = Number(state.user.balance || 0) + amount;
-          localStorage.setItem('momxy_user', JSON.stringify(state.user));
-          updateUserHeaderUI();
+          qrPayload: state.scannedQrPayload,
+          slipRef
+        });
+        if (!res || !res.success) {
+          showCuteThemePopup(false, 'แจ้งเติมเงินไม่สำเร็จ', (res && res.message) || 'เกิดข้อผิดพลาด');
+          return;
         }
-        closeModal('topupModal');
-        showCuteThemePopup(
-          true,
-          isAuto ? 'เติมเครดิตสำเร็จแล้ว' : 'ส่งแจ้งเติมเงินแล้ว',
-          isAuto ? `+${amount} บาท เข้าบัญชีทันที` : `รออนุมัติเครดิต +${amount} บาท`
-        );
-        return;
-      }
-
-      const res = await apiRequest('POST', 'topupWithSlip', {
-        username: state.user.username,
-        amount,
-        qrPayload: state.scannedQrPayload,
-        slipRef
-      });
-
-      if (res && res.success) {
-        if (res.newBalance !== undefined && res.newBalance !== null) {
+        if (res.autoApproved && res.newBalance !== undefined) {
           state.user.balance = res.newBalance;
           localStorage.setItem('momxy_user', JSON.stringify(state.user));
           updateUserHeaderUI();
         }
         closeModal('topupModal');
-        showCuteThemePopup(true, res.autoApproved ? 'เติมเงินสำเร็จแล้ว' : 'ส่งสลิปเรียบร้อยแล้ว', res.message);
-      } else {
-        showCuteThemePopup(false, 'แจ้งเติมเงินไม่สำเร็จ', (res && res.message) || 'เกิดข้อผิดพลาด');
+        showCuteThemePopup(true, 'ทำรายการสำเร็จ', res.message);
+        return;
       }
+
+      // โหมดทดสอบในเครื่อง
+      const logs = JSON.parse(localStorage.getItem('momxy_local_topups') || '[]');
+      const finalRef = (slipRef || ('QR_' + Date.now())).toUpperCase();
+      if (logs.some(t => t.slipRef === finalRef && t.status !== 'REJECTED')) {
+        showCuteThemePopup(false, 'สลิปซ้ำ!', 'รหัสอ้างอิงนี้ถูกใช้งานไปแล้ว');
+        return;
+      }
+      const isAuto = String(state.settings.topupMode || 'AUTO').toUpperCase() === 'AUTO';
+      logs.unshift({
+        topupId: 'TOP-' + Date.now(),
+        username: state.user.username,
+        amount,
+        slipRef: finalRef,
+        qrPayload: state.scannedQrPayload,
+        status: isAuto ? 'SUCCESS' : 'PENDING',
+        createdAt: new Date().toLocaleString('th-TH')
+      });
+      localStorage.setItem('momxy_local_topups', JSON.stringify(logs));
+      if (isAuto) {
+        state.user.balance = Math.round((Number(state.user.balance || 0) + amount) * 100) / 100;
+        localStorage.setItem('momxy_user', JSON.stringify(state.user));
+        updateUserHeaderUI();
+      }
+      closeModal('topupModal');
+      showCuteThemePopup(true, isAuto ? `เติมเครดิต +${amount.toFixed(2)} ฿ สำเร็จ!` : 'ส่งแจ้งเติมเงินแล้ว รอแอดมินอนุมัติ');
     }
 
-    function setTopupAmount(amt) {
-      const inp = document.getElementById('topupAmountInput');
-      if (inp) { inp.value = amt; updateTopupDisplay(); }
-    }
+    function openClaimRulesModal() {
+      const s = state.settings;
+      const titleEl = document.getElementById('claimRulesTitleText');
+      const imgBox = document.getElementById('claimRulesImgBox');
+      const imgEl = document.getElementById('claimRulesImg');
+      const bodyEl = document.getElementById('claimRulesBodyText');
 
-    function updateTopupDisplay() {
-      const amt = Number(document.getElementById('topupAmountInput').value || 0);
-      const disp = document.getElementById('displayTopupTotal');
-      if (disp) disp.innerText = amt.toFixed(2);
-    }
+      if (titleEl) titleEl.innerText = s.claimPage1Title || ('กฎของร้าน ' + (s.shopName || 'CinCinAcc'));
+      if (s.claimRulesImage) {
+        if (imgEl) imgEl.src = s.claimRulesImage;
+        if (imgBox) imgBox.classList.remove('hidden');
+      } else if (imgBox) {
+        imgBox.classList.add('hidden');
+      }
 
-    function copyTextValue(text, msg = 'คัดลอกเรียบร้อยแล้ว') {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, showConfirmButton: false, timer: 1400 });
-    }
-
-    function copyStoreLink() {
-      copyTextValue(window.location.href, 'คัดลอกลิงก์ร้านเรียบร้อยแล้ว');
-    }
-
-    function toggleBgm() {
-      const audio = document.getElementById('bgmAudioPlayer');
-      const label = document.getElementById('bgmLabel');
-      if (!audio) return;
-      if (!state.isBgmPlaying) {
-        if (state.settings.bgmUrl) {
-          audio.src = state.settings.bgmUrl;
-          audio.play().catch(() => {});
-        } else {
-          showCuteThemePopup(false, 'ยังไม่มีลิงก์เพลง MP3', 'ใส่ลิงก์เพลง MP3 ในหน้าตั้งค่า Admin');
-          return;
+      if (s.claimPage1Body && s.claimPage1Body.trim()) {
+        if (bodyEl) {
+          bodyEl.innerText = s.claimPage1Body;
+          bodyEl.classList.remove('hidden');
         }
-        state.isBgmPlaying = true;
-        if (label) label.innerText = 'กำลังเล่นเพลง';
-      } else {
-        audio.pause();
-        state.isBgmPlaying = false;
-        if (label) label.innerText = 'เพลงคลอ';
+      } else if (bodyEl) {
+        bodyEl.classList.add('hidden');
       }
+      openModal('claimRulesModal');
     }
 
+    // =========================================================================
+    // ระบบ ADMIN
+    // =========================================================================
     function openAdminModal() {
       if (state.adminPass) {
         openAdminDashboard();
       } else {
+        const inp = document.getElementById('adminPasswordInput');
+        if (inp) inp.value = '';
         openModal('adminLoginModal');
       }
     }
 
     async function submitAdminLogin() {
-      const pass = (document.getElementById('adminPasswordInput').value || '').trim();
+      const pass = (document.getElementById('adminPasswordInput')?.value || '').trim();
       if (!pass) {
         showCuteThemePopup(false, 'กรุณากรอกรหัสผ่าน');
         return;
@@ -1402,7 +1395,7 @@
           showCuteThemePopup(false, 'ใส่ข้อมูลผิด', 'รหัสผ่าน Admin ไม่ถูกต้อง');
           return;
         }
-      } else if (pass !== (state.settings.adminPassword || 'Mo180851')) {
+      } else if (pass !== (state.settings.adminPassword || '150760')) {
         showCuteThemePopup(false, 'ใส่ข้อมูลผิด', 'รหัสผ่าน Admin ไม่ถูกต้อง');
         return;
       }
@@ -1456,6 +1449,14 @@
 
       const stockSel = document.getElementById('stockProductSelect');
       if (stockSel) stockSel.innerHTML = prods.map(p => `<option value="${p.id}">${p.name} (${p.price} ฿)</option>`).join('');
+
+      const stockFilterSel = document.getElementById('stockFilterProduct');
+      if (stockFilterSel) {
+        const prevVal = stockFilterSel.value || 'ALL';
+        stockFilterSel.innerHTML = `<option value="ALL">ทุกสินค้า</option>` + prods.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        stockFilterSel.value = prevVal;
+      }
+      renderAdminStockList();
 
       // สรุปยอดขาย & กำไร
       let costsMap = {};
@@ -1600,7 +1601,7 @@
         setClaimImg: settings.claimRulesImage || '',
         setClaimBody: settings.claimPage1Body || '',
         setBgmUrl: settings.bgmUrl || '',
-        setAdminPass: settings.adminPassword || state.adminPass || 'Mo180851'
+        setAdminPass: settings.adminPassword || state.adminPass || '150760'
       };
       Object.keys(setMap).forEach(elId => {
         const el = document.getElementById(elId);
@@ -1649,7 +1650,7 @@
           claimRulesImage: document.getElementById('setClaimImg').value.trim(),
           claimPage1Body: document.getElementById('setClaimBody').value.trim(),
           bgmUrl: document.getElementById('setBgmUrl').value.trim(),
-          adminPassword: document.getElementById('setAdminPass').value.trim() || 'Mo180851'
+          adminPassword: document.getElementById('setAdminPass').value.trim() || '150760'
         };
 
         Object.assign(state.settings, newSettings);
@@ -1713,6 +1714,134 @@
       showCuteThemePopup(res.success, res.message || 'เพิ่มสต็อกแล้ว');
       if (res.success) {
         document.getElementById('stockLinesTextarea').value = '';
+        await refreshAdminData();
+        loadStoreData();
+      }
+    }
+
+    function renderAdminStockList() {
+      const listEl = document.getElementById('adminStockList');
+      const countEl = document.getElementById('adminStockTotalCount');
+      if (!listEl) return;
+
+      const prods = state.adminData.products.length ? state.adminData.products : state.products;
+      const prodMap = {};
+      prods.forEach(p => { prodMap[String(p.id)] = p.name; });
+
+      const filterPid = document.getElementById('stockFilterProduct')?.value || 'ALL';
+      const filterStatus = document.getElementById('stockFilterStatus')?.value || 'AVAILABLE';
+
+      const allAccounts = state.adminData.accounts || [];
+      const filtered = allAccounts.filter(acc => {
+        const matchPid = filterPid === 'ALL' || String(acc.productId) === String(filterPid);
+        const st = String(acc.status || 'AVAILABLE').toUpperCase();
+        const matchSt = filterStatus === 'ALL' || st === filterStatus;
+        return matchPid && matchSt;
+      });
+
+      if (countEl) countEl.innerText = filtered.length;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-6 text-[#001166]/60 bg-[#FDF9F2] rounded-2xl border border-[#001166]/15">ไม่พบรายการสต็อกในหมวดที่เลือก</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(acc => {
+        const isAvail = String(acc.status || 'AVAILABLE').toUpperCase() === 'AVAILABLE';
+        const prodName = prodMap[String(acc.productId)] || acc.productId;
+        const safeData = String(acc.accountData || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `
+          <div class="bg-[#FDF9F2] border border-[#001166]/25 rounded-2xl p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-[#001166]">${prodName}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isAvail ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}">
+                  ${isAvail ? 'พร้อมขาย' : 'ขายแล้ว (' + (acc.soldTo || '-') + ')'}
+                </span>
+                <span class="text-[10px] text-[#001166]/55 font-mono">${acc.id}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="adminEditStockModal('${acc.id}')" class="btn-outline px-3 py-1 rounded-full text-[11px] font-semibold">แก้ไขสต็อก</button>
+                <button type="button" onclick="adminDeleteStockItem('${acc.id}')" class="bg-rose-600 text-white px-3 py-1 rounded-full text-[11px] font-semibold">ลบ</button>
+              </div>
+            </div>
+            <pre class="bg-white border border-[#001166]/15 rounded-xl p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#001166]">${safeData}</pre>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function adminEditStockModal(stockId) {
+      const acc = (state.adminData.accounts || []).find(a => String(a.id) === String(stockId));
+      if (!acc) return;
+
+      const prods = state.adminData.products.length ? state.adminData.products : state.products;
+      const prodOptions = prods.map(p => `<option value="${p.id}" ${String(p.id) === String(acc.productId) ? 'selected' : ''}>${p.name}</option>`).join('');
+      const curStatus = String(acc.status || 'AVAILABLE').toUpperCase();
+
+      const { value: formValues } = await Swal.fire({
+        title: 'แก้ไขรายการสต็อกสินค้า',
+        background: '#FFFEEC',
+        color: '#A88AED',
+        html: `
+          <div class="text-left space-y-2.5 text-xs font-sans">
+            <div>
+              <label class="font-bold block mb-1">สินค้า</label>
+              <select id="swalEditStockProd" class="w-full px-3 py-2 rounded-xl bg-white border border-[#A88AED]/40 text-[#A88AED] font-semibold">
+                ${prodOptions}
+              </select>
+            </div>
+            <div>
+              <label class="font-bold block mb-1">สถานะ</label>
+              <select id="swalEditStockStatus" class="w-full px-3 py-2 rounded-xl bg-white border border-[#A88AED]/40 text-[#A88AED] font-semibold">
+                <option value="AVAILABLE" ${curStatus === 'AVAILABLE' ? 'selected' : ''}>พร้อมขาย (AVAILABLE)</option>
+                <option value="SOLD" ${curStatus === 'SOLD' ? 'selected' : ''}>ขายแล้ว (SOLD)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold block mb-1">ข้อมูลบัญชี / รหัสส่งลูกค้า</label>
+              <textarea id="swalEditStockData" rows="6" class="w-full p-3 rounded-xl bg-white border border-[#A88AED]/40 font-mono text-xs text-[#A88AED]">${String(acc.accountData || '')}</textarea>
+            </div>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'บันทึกการแก้ไข',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#A88AED',
+        preConfirm: () => {
+          const accountData = document.getElementById('swalEditStockData').value.trim();
+          if (!accountData) {
+            Swal.showValidationMessage('กรุณากรอกข้อมูลบัญชี/รหัสสินค้า');
+            return false;
+          }
+          return {
+            productId: document.getElementById('swalEditStockProd').value,
+            status: document.getElementById('swalEditStockStatus').value,
+            accountData
+          };
+        }
+      });
+
+      if (formValues) {
+        const res = await apiRequest('POST', 'adminUpdateStock', {
+          adminPass: state.adminPass,
+          id: stockId,
+          productId: formValues.productId,
+          status: formValues.status,
+          accountData: formValues.accountData
+        });
+        showCuteThemePopup(res.success, res.message || 'แก้ไขสต็อกเรียบร้อย');
+        if (res.success) {
+          await refreshAdminData();
+          loadStoreData();
+        }
+      }
+    }
+
+    async function adminDeleteStockItem(stockId) {
+      const res = await apiRequest('POST', 'adminDeleteStock', { adminPass: state.adminPass, id: stockId });
+      showCuteThemePopup(res.success, res.message || 'ลบรายการสต็อกเรียบร้อย');
+      if (res.success) {
         await refreshAdminData();
         loadStoreData();
       }
