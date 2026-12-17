@@ -4,6 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CinCinAcc • เป็นร้านขายแอคเปล่าเท่านั้น</title>
+  <meta name="description" content="CinCinAcc • เป็นร้านขายแอคเปล่าเท่านั้น ระบบอัตโนมัติ 24 ชม." />
+  <link rel="icon" type="image/jpeg" href="https://i.ibb.co/LXjnQMZB/IMG-4774.jpg" />
+  <link rel="apple-touch-icon" href="https://i.ibb.co/LXjnQMZB/IMG-4774.jpg" />
+
+  <!-- Open Graph / Social Share Preview (แสดงชื่อร้าน คำโปรย และโลโก้ร้านเวลาส่งลิงก์) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="CinCinAcc" />
+  <meta property="og:title" content="CinCinAcc • เป็นร้านขายแอคเปล่าเท่านั้น" />
+  <meta property="og:description" content="เป็นร้านขายแอคเปล่าเท่านั้น • ระบบอัตโนมัติ 24 ชั่วโมง จัดส่งทันทีหลังชำระเงิน" />
+  <meta property="og:image" content="https://i.ibb.co/LXjnQMZB/IMG-4774.jpg" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="CinCinAcc • เป็นร้านขายแอคเปล่าเท่านั้น" />
+  <meta name="twitter:description" content="เป็นร้านขายแอคเปล่าเท่านั้น • ระบบอัตโนมัติ 24 ชั่วโมง" />
+  <meta name="twitter:image" content="https://i.ibb.co/LXjnQMZB/IMG-4774.jpg" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Mali:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -1080,8 +1095,8 @@
       }
       try {
         if (method === 'GET') {
-          const params = new URLSearchParams(Object.assign({ action }, data));
-          const res = await fetch(`${DEFAULT_API_URL}?${params.toString()}`);
+          const params = new URLSearchParams(Object.assign({ action, _t: Date.now() }, data));
+          const res = await fetch(`${DEFAULT_API_URL}?${params.toString()}`, { cache: 'no-store' });
           return await res.json();
         } else {
           const res = await fetch(DEFAULT_API_URL, {
@@ -1654,7 +1669,6 @@
         };
 
         Object.assign(state.settings, newSettings);
-        localStorage.setItem('momxy_custom_settings', JSON.stringify(state.settings));
         applySettingsToUI();
 
         if (DEFAULT_API_URL && DEFAULT_API_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
@@ -1900,8 +1914,30 @@
       const s = state.settings;
       const shopName = s.shopName || 'CinCinAcc';
       const tagline = s.shopTagline || 'เป็นร้านขายแอคเปล่าเท่านั้น';
+      const fullTitle = shopName + ' • ' + tagline;
 
-      document.title = shopName + ' • ' + tagline;
+      document.title = fullTitle;
+
+      // อัปเดต Meta Tags และ Favicon แบบไดนามิกให้ตรงกับชื่อร้านและโลโก้ล่าสุดเสมอ
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      const ogSiteName = document.querySelector('meta[property="og:site_name"]');
+      const ogDesc = document.querySelector('meta[property="og:description"]');
+      const ogImg = document.querySelector('meta[property="og:image"]');
+      const twTitle = document.querySelector('meta[name="twitter:title"]');
+      const twDesc = document.querySelector('meta[name="twitter:description"]');
+      const twImg = document.querySelector('meta[name="twitter:image"]');
+      const iconLink = document.querySelector('link[rel="icon"]');
+
+      if (ogTitle) ogTitle.setAttribute('content', fullTitle);
+      if (ogSiteName) ogSiteName.setAttribute('content', shopName);
+      if (ogDesc) ogDesc.setAttribute('content', tagline);
+      if (twTitle) twTitle.setAttribute('content', fullTitle);
+      if (twDesc) twDesc.setAttribute('content', tagline);
+      if (s.logoUrl) {
+        if (ogImg) ogImg.setAttribute('content', s.logoUrl);
+        if (twImg) twImg.setAttribute('content', s.logoUrl);
+        if (iconLink) iconLink.setAttribute('href', s.logoUrl);
+      }
 
       ['navShopName', 'heroShopTitle', 'heroBannerShopName', 'footerShopName', 'qrBoxShopName', 'adminHeaderShopName'].forEach(id => {
         const el = document.getElementById(id);
@@ -2371,11 +2407,9 @@
     // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จ
     // =========================================================================
     document.addEventListener('DOMContentLoaded', () => {
+      // ล้างแคชชื่อร้านเก่าที่อาจค้างอยู่ในเบราว์เซอร์ เพื่อให้แสดงข้อมูลร้านล่าสุดเสมอ
       try {
-        const savedSettings = localStorage.getItem('momxy_custom_settings');
-        if (savedSettings) {
-          Object.assign(state.settings, JSON.parse(savedSettings));
-        }
+        localStorage.removeItem('momxy_custom_settings');
       } catch (e) {}
 
       try {
